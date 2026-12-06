@@ -1,0 +1,30 @@
+[
+    {
+        "won": false,
+        "secret_number": 161,
+        "all_numbers": [
+            150,
+            180,
+            166,
+            165,
+            163
+        ],
+        "attempts_used": 5,
+        "difficulty": "Hard",
+        "date": "2026-12-05T20:44:18.960663+04:00"
+    },
+    {
+        "won": true,
+        "secret_number": 38,
+        "all_numbers": [
+            25,
+            35,
+            37,
+            39,
+            38
+        ],
+        "attempts_used": 5,
+        "difficulty": "Easy",
+        "date": "2026-12-05T20:44:44.389114+04:00"
+    }
+]

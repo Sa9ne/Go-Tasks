@@ -1,43 +1,64 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
 	"os"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/fatih/color"
 )
 
 type GameResult struct {
-	Result       bool   `json:"won"`
-	SecretNumber int    `json:"secret_number"`
-	AllNumbers   []int  `json:"all_numbers"`
-	AttemptUsed  int    `json:"attempts_used"`
-	Difficulty   string `json:"difficulty"`
+	Result       bool      `json:"won"`
+	SecretNumber int       `json:"secret_number"`
+	AllNumbers   []int     `json:"all_numbers"`
+	AttemptUsed  int       `json:"attempts_used"`
+	Difficulty   string    `json:"difficulty"`
+	Date         time.Time `json:"date"`
 }
 
 func main() {
+	scanner := bufio.NewScanner(os.Stdin)
 	playAgain := true
 
 	for playAgain {
 		var allNumbers []int
 		var number int
 
-		attempt, ranges, difficulty := SelectDifficult()
-		secret_number := rand.IntN(ranges) + 1
+		attempt, ranges, difficulty, ok := SelectDifficult(scanner)
+
+		if !ok {
+			return
+		}
+
+		secret_number := GenerateNumber(ranges)
 		won := false
 
 		for attempt > 0 && !won {
-			number, allNumbers = SelectedNumber(ranges, allNumbers)
-			won = WinChecker(number, secret_number, allNumbers)
+			number, allNumbers, ok = SelectedNumber(ranges, allNumbers, scanner)
+
+			if !ok {
+				return
+			}
+
+			won = WinChecker(number, secret_number)
 
 			if won {
 				color.Green("Congratulations, you win!")
 			} else {
 				attempt--
-				fmt.Printf("You have %v attempts left\n", attempt)
+
+				fmt.Println(DirectionHint(number, secret_number))
+				fmt.Println(TemperatureHint(number, secret_number))
+
+				PrintHistory(allNumbers)
+
+				color.Yellow("You have %v attempts left", attempt)
 			}
 		}
 
@@ -45,16 +66,24 @@ func main() {
 			color.Red("You lost! Secret number was %v\n", secret_number)
 		}
 
-		playAgain = PlayAgain(won, secret_number, allNumbers, difficulty)
+		playAgain = PlayAgain(won, secret_number, allNumbers, difficulty, scanner)
 	}
 }
 
-func SelectedNumber(ranges int, allNumbers []int) (int, []int) {
-	for {
-		var number int
+func GenerateNumber(ranges int) int {
+	return rand.IntN(ranges) + 1
+}
 
+func SelectedNumber(ranges int, allNumbers []int, scanner *bufio.Scanner) (int, []int, bool) {
+	for {
 		fmt.Print("Guess the right number: ")
-		_, err := fmt.Scan(&number)
+
+		if !scanner.Scan() {
+			return 0, allNumbers, false
+		}
+
+		input := strings.TrimSpace(scanner.Text())
+		number, err := strconv.Atoi(input)
 
 		if err != nil {
 			fmt.Println("Please enter a valid integer")
@@ -62,66 +91,74 @@ func SelectedNumber(ranges int, allNumbers []int) (int, []int) {
 			fmt.Printf("Number can be from 1 to %v\n", ranges)
 		} else {
 			allNumbers = append(allNumbers, number)
-			return number, allNumbers
+			return number, allNumbers, true
 		}
 	}
 }
 
-func WinChecker(number, secret_number int, allNumbers []int) bool {
-	if number == secret_number {
-		return true
-	}
-
-	difference := secret_number - number
-	if difference < 0 {
-		difference = -difference
-	}
-
-	if difference <= 5 {
-		fmt.Println("🔥 Hot")
-	} else if difference > 5 && difference <= 15 {
-		fmt.Println("🙂 Warm")
-	} else {
-		fmt.Println("❄️ Cold")
-	}
-
-	if number < secret_number {
-		color.Yellow("Secret number is greater 👆")
-	} else {
-		color.Yellow("Secret number is smaller 👇")
-	}
-
-	fmt.Print("Last attempts: ")
-	for _, n := range allNumbers {
-		fmt.Printf("%v ", n)
-	}
-	fmt.Print("\n")
-
-	return false
+func WinChecker(number, secret_number int) bool {
+	return number == secret_number
 }
 
-func SelectDifficult() (int, int, string) {
-	for {
-		var difficultLevel string
+func DirectionHint(number, secret_number int) string {
 
+	if number < secret_number {
+		return "Secret number is greater"
+	}
+
+	if number > secret_number {
+		return "Secret number is smaller"
+	}
+
+	return ""
+}
+
+func TemperatureHint(number, secret_number int) string {
+	distance := secret_number - number
+
+	if distance < 0 {
+		distance = -distance
+	}
+
+	if distance <= 5 {
+		return "🔥 Hot"
+	} else if distance <= 15 {
+		return "🙂 Warm"
+	} else {
+		return "❄️ Cold"
+	}
+}
+
+func PrintHistory(allNumbers []int) {
+	fmt.Println("Last attempts:", allNumbers)
+}
+
+func SelectDifficult(scanner *bufio.Scanner) (int, int, string, bool) {
+	for {
 		fmt.Println("Select a difficulty level:\n Easy = 1 - 50 , 15 attempt\n Medium = 1 - 100, 10 attempt\n Hard = 1 - 200, 5 attempt\nChoose one of this: ")
-		fmt.Scan(&difficultLevel)
-		difficultLevel = strings.ToLower(difficultLevel)
+
+		if !scanner.Scan() {
+			return 0, 0, "", false
+		}
+
+		difficultLevel := strings.ToLower(
+			strings.TrimSpace(scanner.Text()),
+		)
 
 		switch difficultLevel {
 		case "easy":
-			return 15, 50, "Easy"
+			return 15, 50, "Easy", true
 		case "medium":
-			return 10, 100, "Medium"
+			return 10, 100, "Medium", true
 		case "hard":
-			return 5, 200, "Hard"
+			return 5, 200, "Hard", true
 		default:
-			fmt.Println("Write: Easy, Medium or High")
+			fmt.Println("Write: Easy, Medium or Hard")
 		}
 	}
 }
 
-func PlayAgain(won bool, secret_number int, allNumbers []int, difficulty string) bool {
+func PlayAgain(won bool, secret_number int, allNumbers []int, difficulty string, scanner *bufio.Scanner) bool {
 
 	result := GameResult{
 		Result:       won,
@@ -129,6 +166,7 @@ func PlayAgain(won bool, secret_number int, allNumbers []int, difficulty string)
 		AllNumbers:   allNumbers,
 		AttemptUsed:  len(allNumbers),
 		Difficulty:   difficulty,
+		Date:         time.Now(),
 	}
 
 	err := SaveResult(result)
@@ -139,11 +177,14 @@ func PlayAgain(won bool, secret_number int, allNumbers []int, difficulty string)
 	}
 
 	for {
-		var choice string
 		fmt.Println("Are you wanna play again?\nYes or No")
-		fmt.Scan(&choice)
+		if !scanner.Scan() {
+			return false
+		}
 
-		choice = strings.ToLower(choice)
+		choice := strings.ToLower(
+			strings.TrimSpace(scanner.Text()),
+		)
 
 		switch choice {
 		case "yes":
@@ -157,16 +198,27 @@ func PlayAgain(won bool, secret_number int, allNumbers []int, difficulty string)
 }
 
 func SaveResult(result GameResult) error {
-	data, err := json.MarshalIndent(result, "", "   ")
+	var results []GameResult
 
+	data, err := os.ReadFile("results.json")
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+
+	if err == nil {
+		err = json.Unmarshal(data, &results)
+
+		if err != nil {
+			return err
+		}
+	}
+
+	results = append(results, result)
+
+	data, err = json.MarshalIndent(results, "", "    ")
 	if err != nil {
 		return err
 	}
 
-	err = os.MkdirAll("result", 0755)
-	if err != nil {
-		return err
-	}
-
-	return os.WriteFile("result/result.json", data, 0644)
+	return os.WriteFile("results.json", data, 0644)
 }
