@@ -1,0 +1,132 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+)
+
+type User struct {
+	ID      string
+	Name    string
+	Balance float64
+}
+
+type Transaction struct {
+	FromID string
+	ToID   string
+	Amount float64
+}
+
+type PaymentSystem struct {
+	Users            map[string]*User
+	TransactionQueue []Transaction
+}
+
+func (p *PaymentSystem) AddUser(user *User) {
+	p.Users[user.ID] = user
+}
+
+func (p *PaymentSystem) AddTransaction(transaction Transaction) {
+	p.TransactionQueue = append(p.TransactionQueue, transaction)
+}
+
+func (p *PaymentSystem) ProcessingTransactions() error {
+	for _, transaction := range p.TransactionQueue {
+		// Check Sender ID
+		_, ok := p.Users[transaction.FromID]
+		if !ok {
+			return errors.New("Sender ID does not exist")
+		}
+
+		// Check Receiver ID
+		_, ok = p.Users[transaction.ToID]
+		if !ok {
+			return errors.New("Receiver ID does not exist")
+		}
+
+		// Check sender balance
+		err := p.Users[transaction.FromID].Withdraw(transaction.Amount)
+		if err != nil {
+			return err
+		}
+
+		// Top-up balance
+		p.Users[transaction.ToID].Deposit(transaction.Amount)
+	}
+	return nil
+}
+
+func (p *PaymentSystem) PrintBalances() {
+	for _, user := range p.Users {
+		fmt.Println(user.Name, user.Balance)
+	}
+}
+
+func (u *User) Deposit(amount float64) {
+	u.Balance += amount
+}
+
+func (u *User) Withdraw(amount float64) error {
+	if amount < 0 {
+		return errors.New("Amount must be greater than 0")
+	}
+
+	if u.Balance >= amount {
+		u.Balance -= amount
+		return nil
+	}
+
+	return errors.New("You have no money!")
+}
+
+func main() {
+	system := NewPaymentSystem()
+
+	user1 := NewUser("1", "Oleg", 1000)
+	user2 := NewUser("2", "Aleksandr", 5000)
+	user3 := NewUser("3", "Vasia", 2500)
+
+	system.AddUser(user1)
+	system.AddUser(user2)
+	system.AddUser(user3)
+
+	system.AddTransaction(NewTransaction("1", "2", 500))
+	system.AddTransaction(NewTransaction("2", "3", 1000))
+	system.AddTransaction(NewTransaction("3", "1", 200))
+
+	err := system.ProcessingTransactions()
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+
+	system.PrintBalances()
+}
+
+func NewUser(id string, name string, balance float64) *User {
+	return &User{
+		ID:      id,
+		Name:    name,
+		Balance: balance,
+	}
+}
+
+func NewPaymentSystem() *PaymentSystem {
+	return &PaymentSystem{
+		Users: make(map[string]*User),
+	}
+}
+
+func NewTransaction(fromID, toID string, amount float64) Transaction {
+	return Transaction{
+		FromID: fromID,
+		ToID:   toID,
+		Amount: amount,
+	}
+}
+
+func PrintBalances(system *PaymentSystem) {
+	for _, user := range system.Users {
+		fmt.Println(user.Name, user.Balance)
+	}
+}
