@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"sync"
 )
 
 type User struct {
@@ -30,29 +31,28 @@ func (p *PaymentSystem) AddTransaction(transaction Transaction) {
 	p.TransactionQueue = append(p.TransactionQueue, transaction)
 }
 
-func (p *PaymentSystem) ProcessingTransactions() error {
-	for _, transaction := range p.TransactionQueue {
-		// Check Sender ID
-		_, ok := p.Users[transaction.FromID]
-		if !ok {
-			return errors.New("Sender ID does not exist")
-		}
-
-		// Check Receiver ID
-		_, ok = p.Users[transaction.ToID]
-		if !ok {
-			return errors.New("Receiver ID does not exist")
-		}
-
-		// Check sender balance
-		err := p.Users[transaction.FromID].Withdraw(transaction.Amount)
-		if err != nil {
-			return err
-		}
-
-		// Top-up balance
-		p.Users[transaction.ToID].Deposit(transaction.Amount)
+func (p *PaymentSystem) ProcessingTransactions(transaction Transaction) error {
+	// Check Sender ID
+	_, ok := p.Users[transaction.FromID]
+	if !ok {
+		return errors.New("Sender ID does not exist")
 	}
+
+	// Check Receiver ID
+	_, ok = p.Users[transaction.ToID]
+	if !ok {
+		return errors.New("Receiver ID does not exist")
+	}
+
+	// Check sender balance
+	err := p.Users[transaction.FromID].Withdraw(transaction.Amount)
+	if err != nil {
+		return err
+	}
+
+	// Top-up balance
+	p.Users[transaction.ToID].Deposit(transaction.Amount)
+
 	return nil
 }
 
@@ -60,6 +60,36 @@ func (p *PaymentSystem) PrintBalances() {
 	for _, user := range p.Users {
 		fmt.Println(user.Name, user.Balance)
 	}
+}
+
+func (p *PaymentSystem) Worker(ch <-chan Transaction, wg *sync.WaitGroup) {
+	defer wg.Done()
+
+	for t := range ch {
+		err := p.ProcessingTransactions(t)
+		if err != nil {
+			fmt.Println(err)
+		}
+	}
+}
+
+func (p *PaymentSystem) ProcessQueue(workerCount int) {
+	ch := make(chan Transaction, len(p.TransactionQueue))
+	var wg sync.WaitGroup
+
+	// Launch workers
+	for i := 0; i < workerCount; i++ {
+		wg.Add(1)
+		go p.Worker(ch, &wg)
+	}
+
+	// Send transactions to the channel
+	for _, transaction := range p.TransactionQueue {
+		ch <- transaction
+	}
+
+	close(ch)
+	wg.Wait()
 }
 
 func (u *User) Deposit(amount float64) {
@@ -94,12 +124,7 @@ func main() {
 	system.AddTransaction(NewTransaction("2", "3", 1000))
 	system.AddTransaction(NewTransaction("3", "1", 200))
 
-	err := system.ProcessingTransactions()
-	if err != nil {
-		fmt.Println(err)
-		return
-	}
-
+	system.ProcessQueue(3)
 	system.PrintBalances()
 }
 
