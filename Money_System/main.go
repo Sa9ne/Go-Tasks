@@ -97,7 +97,7 @@ func (u *User) Deposit(amount float64) {
 }
 
 func (u *User) Withdraw(amount float64) error {
-	if amount < 0 {
+	if amount <= 0 {
 		return errors.New("Amount must be greater than 0")
 	}
 
