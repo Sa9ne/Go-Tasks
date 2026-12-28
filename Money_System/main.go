@@ -10,6 +10,7 @@ type User struct {
 	ID      string
 	Name    string
 	Balance float64
+	mu      sync.Mutex
 }
 
 type Transaction struct {
@@ -93,11 +94,17 @@ func (p *PaymentSystem) ProcessQueue(workerCount int) {
 }
 
 func (u *User) Deposit(amount float64) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
 	u.Balance += amount
 }
 
 func (u *User) Withdraw(amount float64) error {
-	if amount < 0 {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	if amount <= 0 {
 		return errors.New("Amount must be greater than 0")
 	}
 
