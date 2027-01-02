@@ -11,8 +11,13 @@ type User struct {
 	Balance float64
 }
 
-func (u *User) Deposit(amount float64) {
+func (u *User) Deposit(amount float64) error {
+	if amount <= 0 {
+		return errors.New("Amount must be greater than 0")
+	}
+
 	u.Balance += amount
+	return nil
 }
 
 func (u *User) Withdraw(amount float64) error {
@@ -33,10 +38,14 @@ func main() {
 	user2 := &User{ID: "2", Name: "Aleksandr", Balance: 5000}
 	user3 := &User{ID: "3", Name: "Vasia", Balance: 2500}
 
-	user1.Deposit(500)
+	if err := user1.Deposit(500); err != nil {
+		fmt.Println(err)
+	}
 	fmt.Println(user1.Name, user1.Balance)
 
-	user2.Deposit(200)
+	if err := user2.Deposit(200); err != nil {
+		fmt.Println(err)
+	}
 	fmt.Println(user2.Name, user2.Balance)
 
 	if err := user1.Withdraw(300); err != nil {
