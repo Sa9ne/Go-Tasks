@@ -52,9 +52,7 @@ func (p *PaymentSystem) ProcessingTransactions(transaction Transaction) error {
 	}
 
 	// Top-up balance
-	p.Users[transaction.ToID].Deposit(transaction.Amount)
-
-	return nil
+	return p.Users[transaction.ToID].Deposit(transaction.Amount)
 }
 
 func (p *PaymentSystem) PrintBalances() {
@@ -93,11 +91,16 @@ func (p *PaymentSystem) ProcessQueue(workerCount int) {
 	wg.Wait()
 }
 
-func (u *User) Deposit(amount float64) {
+func (u *User) Deposit(amount float64) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
+	if amount <= 0 {
+		return errors.New("amount must be greater than 0")
+	}
+
 	u.Balance += amount
+	return nil
 }
 
 func (u *User) Withdraw(amount float64) error {
