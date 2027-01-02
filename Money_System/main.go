@@ -30,30 +30,27 @@ func (p *PaymentSystem) AddTransaction(transaction Transaction) {
 	p.TransactionQueue = append(p.TransactionQueue, transaction)
 }
 
-func (p *PaymentSystem) ProcessingTransactions() error {
-	for _, transaction := range p.TransactionQueue {
-		// Check Sender ID
-		_, ok := p.Users[transaction.FromID]
-		if !ok {
-			return errors.New("Sender ID does not exist")
-		}
-
-		// Check Receiver ID
-		_, ok = p.Users[transaction.ToID]
-		if !ok {
-			return errors.New("Receiver ID does not exist")
-		}
-
-		// Check sender balance
-		err := p.Users[transaction.FromID].Withdraw(transaction.Amount)
-		if err != nil {
-			return err
-		}
-
-		// Top-up balance
-		p.Users[transaction.ToID].Deposit(transaction.Amount)
+func (p *PaymentSystem) ProcessingTransactions(transaction Transaction) error {
+	// Check Sender ID
+	_, ok := p.Users[transaction.FromID]
+	if !ok {
+		return errors.New("Sender ID does not exist")
 	}
-	return nil
+
+	// Check Receiver ID
+	_, ok = p.Users[transaction.ToID]
+	if !ok {
+		return errors.New("Receiver ID does not exist")
+	}
+
+	// Check sender balance
+	err := p.Users[transaction.FromID].Withdraw(transaction.Amount)
+	if err != nil {
+		return err
+	}
+
+	// Top-up balance
+	return p.Users[transaction.ToID].Deposit(transaction.Amount)
 }
 
 func (p *PaymentSystem) PrintBalances() {
@@ -62,12 +59,17 @@ func (p *PaymentSystem) PrintBalances() {
 	}
 }
 
-func (u *User) Deposit(amount float64) {
+func (u *User) Deposit(amount float64) error {
+	if amount <= 0 {
+		return errors.New("Amount must be greater than 0")
+	}
+
 	u.Balance += amount
+	return nil
 }
 
 func (u *User) Withdraw(amount float64) error {
-	if amount < 0 {
+	if amount <= 0 {
 		return errors.New("Amount must be greater than 0")
 	}
 
@@ -94,10 +96,11 @@ func main() {
 	system.AddTransaction(NewTransaction("2", "3", 1000))
 	system.AddTransaction(NewTransaction("3", "1", 200))
 
-	err := system.ProcessingTransactions()
-	if err != nil {
-		fmt.Println(err)
-		return
+	for _, transaction := range system.TransactionQueue {
+		err := system.ProcessingTransactions(transaction)
+		if err != nil {
+			fmt.Println(err)
+		}
 	}
 
 	system.PrintBalances()
